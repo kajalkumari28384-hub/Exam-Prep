@@ -23,14 +23,62 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Capacitor and Android project
+      - name: Setup Capacitor, Custom Icon & Android Project
         run: |
           mkdir -p www
           cp index.html www/index.html
           echo '{"name":"exam-prep-app","version":"1.0.0","private":true}' > package.json
           echo '{"appId":"com.examprep.app","appName":"Exam Prep","webDir":"www","android":{"allowMixedContent":true}}' > capacitor.config.json
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets sharp
           npx cap add android
+
+          cat << 'EOF' > make-icon.js
+          const fs = require('fs');
+          const sharp = require('sharp');
+          fs.mkdirSync('assets', { recursive: true });
+
+          const bgSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+            <defs>
+              <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="50%" stop-color="#1e3a8a"/>
+                <stop offset="100%" stop-color="#4338ca"/>
+              </linearGradient>
+              <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect width="1024" height="1024" fill="url(#bg)"/>
+            <circle cx="512" cy="480" r="420" fill="url(#glow)"/>
+          </svg>`;
+
+          const fg = `
+            <path d="M512 275 L740 375 L512 475 L284 375 Z" fill="#ffffff"/>
+            <path d="M370 422 L370 495 C370 535 654 535 654 495 L654 422 L512 485 Z" fill="#cbd5e1"/>
+            <path d="M705 390 L705 495" stroke="#fbbf24" stroke-width="14" stroke-linecap="round"/>
+            <circle cx="705" cy="508" r="18" fill="#fbbf24"/>
+            <path d="M500 570 C440 545 340 545 290 568 L290 715 C345 695 440 698 500 725 Z" fill="#bae6fd"/>
+            <path d="M524 570 C584 545 684 545 734 568 L734 715 C679 695 584 698 524 725 Z" fill="#ffffff"/>
+            <circle cx="665" cy="670" r="74" fill="#10b981" stroke="#0f172a" stroke-width="14"/>
+            <path d="M630 672 L655 697 L705 643" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          `;
+
+          const fgSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${fg}</svg>`;
+          const fullSvg = bgSvg.replace('</svg>', `${fg}</svg>`);
+          const splashSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732"><rect width="2732" height="2732" fill="#0f172a"/><g transform="translate(854, 854)">${fg}</g></svg>`;
+
+          (async () => {
+            await sharp(Buffer.from(bgSvg)).png().toFile('assets/icon-background.png');
+            await sharp(Buffer.from(fgSvg)).png().toFile('assets/icon-foreground.png');
+            await sharp(Buffer.from(fullSvg)).png().toFile('assets/icon-only.png');
+            await sharp(Buffer.from(splashSvg)).png().toFile('assets/splash.png');
+            await sharp(Buffer.from(splashSvg)).png().toFile('assets/splash-dark.png');
+          })();
+          EOF
+
+          node make-icon.js
+          npx capacitor-assets generate --android
           npx cap sync android
 
       - name: Build Debug APK
